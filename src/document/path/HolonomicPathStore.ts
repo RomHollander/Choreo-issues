@@ -64,6 +64,9 @@ export const HolonomicPathStore = types
     name: "",
     uuid: types.identifier
   })
+  .volatile((self) => ({
+    lastGenerationEvents: "" as string
+  }))
   .views((self) => {
     return {
       get handle(): number {
@@ -156,11 +159,13 @@ export const HolonomicPathStore = types
         return self.params.waypoints[self.params.waypoints.length - 1];
       },
       checkUpToDate() {
+        const currentEvents = JSON.stringify(self.markers.map(m => m.serialize));
+        const eventsChanged = currentEvents !== self.lastGenerationEvents;
         return Promise.all([
           Commands.trajectoryUpToDate(self.serialize),
           self.trajectory.isConfigUpToDate()
         ]).then(([trajectoryUpToDate, configUpToDate]) =>
-          self.ui.setUpToDate(trajectoryUpToDate && configUpToDate)
+          self.ui.setUpToDate(trajectoryUpToDate && configUpToDate && !eventsChanged)
         );
       }
     };
@@ -182,6 +187,7 @@ export const HolonomicPathStore = types
         );
         self.setSnapshot(ser.snapshot);
         self.ui.setUpToDate(true);
+        self.lastGenerationEvents = JSON.stringify(self.markers.map(m => m.serialize));
       },
 
       deserialize(ser: Trajectory) {
@@ -193,6 +199,7 @@ export const HolonomicPathStore = types
         ser.events.forEach((m) => {
           self.addEventMarker(m);
         });
+        self.lastGenerationEvents = JSON.stringify(self.markers.map(m => m.serialize));
         self.checkUpToDate(); // spawned, non awaited promise
       }
     };
